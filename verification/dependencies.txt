@@ -1,0 +1,8 @@
+squareZero : Statement
+infiniteSquareZeroSemigroup : UniversalStatement
+unboundedNilIndex : IndexStatement
+unboundedNilSemigroup : IndexUniversalStatement
+'unboundedNilIndex' depends on axioms: [propext, Classical.choice, Quot.sound]
+'unboundedNilSemigroup' depends on axioms: [propext, Classical.choice, Quot.sound]
+'squareZero' depends on axioms: [propext, Classical.choice, Quot.sound]
+'infiniteSquareZeroSemigroup' depends on axioms: [propext, Classical.choice, Quot.sound]

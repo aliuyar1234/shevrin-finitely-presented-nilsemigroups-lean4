@@ -1,0 +1,8 @@
+Statement uses 17 direct constants, all in Init, no project constants.
+Exists List Prod And Membership.mem List.instMembership Ne Prod.fst List.nil Prod.snd Equivalence HAppend.hAppend instHAppendOfAppend List.instAppend List.cons Nat Eq
+UniversalStatement uses 14 direct constants, all in Init, no project constants.
+Exists And Eq Nat List Prod Membership.mem List.instMembership Ne Prod.fst List.nil Prod.snd List.casesOn List.foldl
+IndexStatement uses 24 direct constants, all in Init, no project constants.
+Exists List Prod And Membership.mem List.instMembership Ne Prod.fst List.nil Prod.snd Equivalence HAppend.hAppend instHAppendOfAppend List.instAppend Nat List.flatten List.replicate List.cons LT.lt instLTNat OfNat.ofNat instOfNatNat Not Eq
+IndexUniversalStatement uses 22 direct constants, all in Init, no project constants.
+Exists And Eq Nat Nat.rec HSub.hSub instHSub instSubNat OfNat.ofNat instOfNatNat LT.lt instLTNat Ne List Prod Membership.mem List.instMembership Prod.fst List.nil Prod.snd List.casesOn List.foldl

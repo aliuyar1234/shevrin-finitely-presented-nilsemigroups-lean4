@@ -1,0 +1,1169 @@
+\documentclass[11pt]{article}
+\ifdefined\pdftrailerid\pdftrailerid{}\fi
+\ifdefined\pdfinfoomitdate\pdfinfoomitdate=1\fi
+\usepackage[margin=1in,letterpaper]{geometry}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,booktabs,array,microtype,xcolor}
+\definecolor{ink}{RGB}{19,67,103}
+\usepackage[colorlinks=true,urlcolor=ink,citecolor=ink,linkcolor=ink,
+  pdftitle={Infinite finitely presented nilsemigroups of index two and of unbounded index},pdfauthor={Ali Uyar}]{hyperref}
+\usepackage{bookmark}
+\newcommand{\doilink}[1]{\href{https://doi.org/#1}{doi:\nolinkurl{#1}}}
+\emergencystretch=2em
+\raggedbottom
+\clubpenalty=8000
+\widowpenalty=8000
+
+\newtheorem{thm}{Theorem}
+\newtheorem{lem}[thm]{Lemma}
+\newtheorem{prop}[thm]{Proposition}
+\newcommand{\N}{\mathbb N}
+\newcommand{\raw}{\mathcal A}
+\newcommand{\val}[1]{[\![#1]\!]}
+\newcommand{\test}{\operatorname{test}}
+\newcommand{\len}[1]{\lvert #1\rvert}
+\newcommand{\fr}[1]{\texttt{#1}}
+\newcommand{\Ind}[1]{\mathbf 1_{#1}}
+\newcommand{\repolink}{https://github.com/aliuyar1234/shevrin-finitely-presented-nilsemigroups-lean4}
+
+\title{\textbf{Infinite finitely presented nilsemigroups\\of index two and of unbounded index}\\[4pt]
+\large Answers to two questions of L.\,N.~Shevrin}
+\author{Ali Uyar\\
+\small Independent Researcher, Austria\\
+\small \href{https://orcid.org/0009-0005-7490-8446}{ORCID 0009-0005-7490-8446}
+\quad $\cdot$ \quad \href{https://aliuyar.dev/math/shevrin-finitely-presented-nilsemigroups/}{aliuyar.dev}}
+\date{17 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We answer two questions of L.\,N.~Shevrin about infinite nilsemigroups
+with ordinary finite presentations. First we construct one in which
+every square is zero. This attains the least possible nil index.
+We then construct another in which each element has a zero power but
+no exponent works for all elements. For the first construction we
+encode each generator by a fixed-length word on the same alphabet.
+Two position counters allow us to decode a repeated factor even if
+its ends lie inside blocks. The second construction uses a finite
+set of rules comparing adjacent unary counters. Binary relations
+give models in which the required long words survive. Both proofs,
+including the universal properties of the presentations, have been
+verified in Lean~4.
+\end{abstract}
+
+\noindent\small\textbf{MSC 2020.} 20M05, 20M07. \quad
+\textbf{Keywords.} Finitely presented semigroups, nilsemigroups, Burnside-type questions, square-zero semigroup, unbounded nil index.\par
+\noindent\textbf{Preprint and Lean sources.} \doilink{10.5281/zenodo.25325073}
+\quad $\cdot$ \quad \href{\repolink}{Lean sources and verification}.\par
+\medskip\noindent\textbf{Status.} Pure Lean 4 (zero external package dependencies) checks all four main theorems end to end using only \texttt{propext}, \texttt{Classical.choice}, and \texttt{Quot.sound}. AI coding agents assisted with the constructions, formalization, and exposition. An unverified 2021 seminar announcement on index two is noted in Section~1. Independent human peer review is pending.\par\normalsize
+
+\section{Two questions}
+
+A nilsemigroup has an absorbing element $0$, and each element has a power
+equal to $0$. We ask whether an infinite semigroup can have both an ordinary
+finite presentation and the identity $x^2=0$. The word \emph{ordinary}
+matters here. Giving the equations $w^2=0$ separately for all nonempty
+words $w$ would leave infinitely many defining equations.
+
+\begin{thm}\label{main}
+There is a finite alphabet $A$, a letter $0$ in $A$, and a finite list
+of equations between nonempty words on $A$ such that the semigroup
+presented by these equations is infinite, $0$ is absorbing, and
+$x^2=0$ for every element $x$.
+\end{thm}
+
+\begin{thm}\label{unbounded}
+There is an infinite finitely presented semigroup $S$ with an absorbing
+zero such that
+\[
+  (\forall x\in S)(\exists k\ge1)\ x^k=0,\qquad
+  (\forall k\ge1)(\exists x\in S)\ x^k\ne0.
+\]
+\end{thm}
+
+Shevrin and Sapir's earlier question in the \emph{Sverdlovsk Notebook}
+asked for an infinite finitely presented nilsemigroup. Ivanov-Pogodaev
+and Kanel-Belov constructed one of index at most nine
+\cite{IKfirst,IK}. Their list of further questions attributes the
+minimum-index problem to Shevrin \cite[\S5, Question~2, p.~22 of the
+preprint]{IK}. Ivanov-Pogodaev subsequently obtained exponent four
+\cite{four}. Theorem~\ref{main} gives the absolute endpoint, since
+$x=0$ would force a singleton. The number of generators is a separate
+question, treated in \cite{He}. We do not optimize the size of the
+alphabet.
+
+Theorem~\ref{unbounded} answers the next question of Shevrin
+\cite[\S5, Question~3, p.~22 of the preprint]{IK}. The Russian line
+itself omits the nil hypothesis. The preceding paragraph asks whether
+the finite-index condition in the questions on nilsemigroups can be
+dropped. We answer that stronger reading by giving a nilsemigroup
+of unbounded index. Both questions also appear as Questions~5.3
+and~5.4 in the published Russian paper \cite[p.~72]{IP23}.
+
+There is an important qualification concerning priority. A seminar abstract
+of Kanel-Belov dated 29 December 2021 \cite{talk} already states exponent
+two. The work cited in that abstract states exponent nine, and the later
+paper \cite{IK} explicitly asks for the least index. We have not located
+a proof of the exponent-two assertion in those sources. We make no claim
+of priority over that announcement.
+
+Our starting point is the idea of clean block simulation, temporary
+acquisition and rollback in the finite word system of \cite[\S2]{OpenAI}.
+We give all rules and proofs below. The present method has one scale,
+a fixed ternary operation for checking its own rules, and a position
+counter at each of two successive scales. The last feature prevents a
+short, misaligned square from escaping a check that acts on whole blocks.
+
+\section{The descent argument}\label{descent}
+
+Write $B^*$ for words, with empty word $\epsilon$, and $B^+$ for nonempty
+words. A \emph{table} on $B$ consists of bans $ab\to0$ and exchanges
+$ab\leftrightarrow cd$, with $a,b,c,d\in B$. A model assigns a binary
+relation $f(a)$ on a set $S$ to each letter. Products are read from left
+to right. Thus $(s,t)\in PQ$ if some $r$ satisfies $(s,r)\in P$ and
+$(r,t)\in Q$. The empty relation is absorbing. The value
+$\val{w}_f$ is the product along the word, with the identity relation
+for $\epsilon$. Banned pairs must have empty value, and exchanges must
+preserve value. A word is \emph{live} if its value is nonempty in some
+model. Every factor of a live word is live.
+
+\begin{lem}\label{semantic}
+For a finite table on a finite alphabet $B$, adjoin a new zero letter
+and all equations making it absorbing. In the presented semigroup a
+nonempty $B$-word is nonzero exactly when it is live. Two live words
+of different lengths represent distinct elements.
+\end{lem}
+\begin{proof}
+Every model extends by assigning the empty relation to zero. Conversely,
+let $P$ be the presented semigroup and adjoin an identity. On
+$P^1\setminus\{0\}$ let each letter act by right multiplication wherever
+the product is nonzero. Any product is defined precisely where its final
+value is nonzero, by absorption. In particular a nonzero word acts at
+the adjoined identity. For the last assertion, fix a model witnessing
+liveness of one word. Equality of values, supplemented by equality of
+lengths whenever the common value is nonempty, is a congruence containing
+all the equations.
+\end{proof}
+
+We describe a table with a substitution $a\mapsto E(a)$ of common
+length $n\ge64$. The table will have special boundaries called cuts.
+An interval is \emph{closed} if it starts and ends at cuts. A cut at
+either end of a word is allowed. We first give the abstract argument
+for excluding squares.
+
+\begin{lem}\label{shrink}
+Suppose the following hold for a table and a substitution of length $n$.
+\begin{enumerate}
+\item Every model $f$ gives a model $a\mapsto\val{E(a)}_f$.
+\item If $uvu$ is live and $u\ne\epsilon$, then
+      $\len{u}+\len{v}\ge 8n$.
+\item Every live word of length at least $6n$ can be written $pas$
+      with $a$ nonempty and closed and $\len p,\len s\le 2n$.
+      If $aba$ is live with $a$ nonempty and closed, then $b$ is closed.
+\item For every model $f$ and every closed word $a$ of nonempty value
+      there is a word $a'$ such that
+      $\len a=n\len{a'}$ and $\val a_f=\val{E(a')}_f$.
+\end{enumerate}
+Then no word $uvu$ with $u\ne\epsilon$ and $\len v\le6$ is live.
+\end{lem}
+\begin{proof}
+Choose a counterexample with $\len u$ least, and fix a witnessing model.
+We have $\len u\ge 8n-6\ge6n$. Write $u=pas$ as in (3). The factor
+$a(svp)a$ has nonempty value. Both $a$ and $b=svp$ are closed. Apply (4)
+to them in the same model, using the same $a'$ for both copies.
+By (1), $a'b'a'$ is live. But
+\[
+  0<\len{a'}\le \len u/n<\len u,\qquad
+  n\len{b'}=\len b\le4n+6\le6n .
+\]
+This contradicts minimality. The allowance of a gap is what makes the
+argument independent of the alignment of the first copy.
+\end{proof}
+
+\section{Letters and position counters}\label{positions}
+
+We use nonnegative integers. Fix $n\ge64$, put $m=2n-1$, and write
+$D=\{0,\ldots,m\}$. Write $h^+=(h+1)\bmod n$, $h^{++}=(h^+)^+$,
+and $h[j]=h$ for $j<n$, $h[j]=h^+$ otherwise.
+
+Let $\raw$ denote the alphabet of all raw letters. A raw letter has a phase $p\in\{0,\ldots,n-1\}$ and thirteen digits
+in $D$. In order, the digits are
+\[
+    \text{tag},\ h,\ j,\ x,\ y,\ z,\ b,\ q,\ e,\ r_0,\ r_1,\ r_2,\ r_3 .
+\]
+Put $d=(x,y,z)$ and $r=(r_0,r_1,r_2,r_3)$. A well formed letter has
+one of the following five forms. All have $0\le h<n$, $p=j\bmod n$,
+and every field not indicated is zero.
+\begin{center}
+\begin{tabular}{cll}
+\toprule
+Tag & Letter & Further restrictions\\
+\midrule
+0 & $I(h,j,x)$ & $0\le j<n$\\
+1 & $L(h,j,d)$ & $0\le j<m$\\
+2 & $R(h,j,d)$ & $1\le j\le m$\\
+3 & $A(h,j,b)$ & $0\le j\le m$, $b\in\{0,1,2\}$\\
+4 & $F(h,j,b,q,e,r)$ & $0\le j\le m$, $b\in\{0,1,2\}$, $q<n$, $e\in\{0,1\}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Every raw letter can be encoded. If $a$ has phase $h$, then $E(a)$
+has, in order, letters $I(h,i,x_i)$ for $0\le i<n$. Positions $1$
+through $13$ carry its digits in the displayed order, and all remaining
+positions carry zero. We call such an encoding clean. For arbitrary
+digits in the idle cells, decoding discards position zero and positions
+beyond $13$.
+
+Each well formed letter has an input port and an output port. The
+ordinary ports are $B(h,i)$ for $0\le i<n$. The internal ports
+$P(h,j)$ and $Q(h,j)$ have $1\le j\le m$. We use the conventions
+\[
+ P(h,0)=B(h,0),\qquad Q(h,m+1)=B(h^{++},0).
+\]
+Write $J_h(j)=B(h[j],j\bmod n)$ for $0\le j\le m$, and
+$J_h(m+1)=B(h^{++},0)$. The ports are as follows.
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Letter & Input & Output\\
+\midrule
+$I(h,j,x)$ & $B(h,j)$ & $J_h(j+1)$\\
+$L(h,j,d)$ & $P(h,j)$ & $P(h,j+1)$\\
+$R(h,j,d)$ & $Q(h,j)$ & $Q(h,j+1)$\\
+$A(h,j,b)$ & $P(h,j)$ & $J_h(j+1)$\\
+$F(h,j,b,q,e,r)$ & $P(h,j)$ & $Q(h,j+1)$\\
+\bottomrule
+\end{tabular}
+\end{center}
+Ban a pair whenever either letter is ill formed or the adjoining ports
+disagree. A word with matching ports is a walk. A cut is an occurrence
+of $B(h,0)$ for any $h$. The empty word is closed. Every live word of
+length at least two is a walk, since each adjacent pair has nonempty
+value. All exchanges below preserve individual phases.
+
+\begin{lem}\label{time}
+Properties (2) and (3) of Lemma~\ref{shrink} hold.
+\end{lem}
+\begin{proof}
+Give every port with displayed parameters $h,j$ the time
+$hn+j$ modulo $n^2$, using the actual ordinary port at a convention.
+The two conventions are consistent with this formula. Time increases
+by one at every letter, also across the transition from the first to
+the second block. The input of a letter determines its phase modulo
+$n$. Two occurrences of the same letter start at the same time. Hence
+a positive return distance is at least $n^2$, proving (2).
+
+Assign rank zero to cuts, rank $n+j$ to $B(h,j)$ for $j>0$, and
+rank $j$ to internal ports. All ranks are less than $2n$. At any step
+whose output is not a cut the rank increases strictly, as seen in the
+table. Thus every stretch of $2n$ steps meets a cut. Take one in the
+first $2n$ steps and one in the last $2n$. They bound a nonempty
+interval when the length is at least $6n$. The input and output ports
+of a nonempty word are uniquely determined by its end letters.
+Consequently the interval between two closed copies is closed.
+\end{proof}
+
+\section{The local equations}\label{equations}
+
+We describe a verification procedure acting on two successive blocks.
+Everything in this section specifies finite tables. The parameter choices
+that make the procedure check its own rules are given in
+Section~\ref{fixed}.
+
+\subsection{Data and tests}
+
+There are $m$ data positions, indexed by $j=0,\ldots,m-1$.
+Position $j$ stores the triple $d_j=(x_j,y_j,z_j)$ associated with
+physical position $j+1$ of the two blocks. Position zero of the first
+block is reserved for starting the procedure. The two candidate strings
+of idle data are
+\[
+     0\,x_0\cdots x_{m-1}, \qquad 0\,y_0\cdots y_{m-1}.
+\]
+The remaining column $z$ is a certificate. In the first string decode
+the two blocks with phases $h,h^+$ to obtain letters $a_0,a_1$.
+In the second string use the same phases to obtain $c_0,c_1$.
+The job $b$ determines the kind $k$ of the test and the selected column
+$\pi_b$.
+\begin{center}
+\begin{tabular}{ccll}
+\toprule
+$b$ & $k$ & $\pi_b(d)$ & Intended assertion\\
+\midrule
+0 & 0 & $x$ & $a_0a_1$ is banned\\
+1 & 1 & $x$ & $a_0a_1\leftrightarrow c_0c_1$ is a listed exchange\\
+2 & 1 & $y$ & The same listed exchange\\
+\bottomrule
+\end{tabular}
+\end{center}
+Listed exchanges have a designated orientation for testing their
+membership in the table. The resulting equations are usable in either
+direction.
+
+There are $n$ tests. Each test $q$ names four wires. A wire is a
+constant from $0$ to $63$, a reference to $h$ or $k$, a reference to
+a digit of one of the four letters, or a reference to a certificate cell.
+The four wire values form a register $r$. For a single ternary operation
+$G$ on $D$ the test is
+\[
+              \test(r)\quad\Longleftrightarrow\quad
+                    G(r_0,r_1,r_2)=r_3 .
+\]
+We write $s_q=s_q(h,k)$ for the register initialized with the constants,
+$h$ and $k$ at their respective wires, and zero at all cell references.
+For digit number $i$ counting from zero, its cell has address $i$ or
+$n+i$ according as the block is first or second. The column is $x$ or $y$.
+
+The map $U_{q,j,d}$ on registers leaves untouched every coordinate
+except those referring to cell $j$. For each such coordinate transpose
+zero with the designated field of $d$, using the identity if the field
+is zero. This map is an involution. Starting with $s_q$, reading every
+cell once gives exactly the desired four values, since each cell wire
+has one address. Reading back in reverse order restores $s_q$.
+
+\subsection{Table entries}
+
+Write $I_j(x)=I(h[j],j\bmod n,x)$, and suppress the fixed parameter $h$
+in $L,R,A,F$. Subscripts on these symbols give the position $j$.
+A single-letter exchange $a\leftrightarrow c$ abbreviates the two
+families of pair exchanges
+\[
+             at\leftrightarrow ct,\qquad
+             ta\leftrightarrow tc \qquad(t\in\raw),
+\]
+where the neighbour $t$ is unchanged. We ban both pairs containing a
+hazardous letter for every choice of its neighbour. These conventions leave single letters
+alone. Only well formed letters may be the changed symbols of the
+following exchanges. The first rule applies to every idle block.
+\begin{align}
+ I(h,i,x)&\leftrightarrow I(h,i,0) &&(i=0\text{ or }i>13),\label{pad}\\
+ I(h,0,0)&\leftrightarrow A_0(b),\label{start}\\
+ A_j(b)\,I_{j+1}(\pi_b(d))&\leftrightarrow L_j(d)\,A_{j+1}(b)
+                         &&(0\le j<m),\label{acq}\\
+ A_m(b)&\leftrightarrow F_m(b,0,0,s_0),\label{begin}\\
+ L_j(d)\,F_{j+1}(b,q,e,r)&\leftrightarrow
+       F_j(b,q,e,U_{q,j,d}(r))\,R_{j+1}(d)
+                         &&(0\le j<m),\label{slide}\\
+ F_0(b,q,0,r)&\leftrightarrow F_0(b,q,1,r)
+                         &&(\test(r)),\label{turn}\\
+ F_m(b,q,1,s_q)&\leftrightarrow F_m(b,q+1,0,s_{q+1})
+                         &&(q<n-1),\label{advance}\\
+ F_m(1,n-1,1,s_{n-1})&\leftrightarrow F_m(2,n-1,1,s_{n-1}).
+                         \label{switch}
+\end{align}
+The last equation uses $k=1$ on both sides. There are exactly three
+additional hazards for $F_j(b,q,e,r)$.
+\begin{enumerate}
+\item $j=m$ and $r\ne s_q(h,k)$.
+\item $j=0$, $e=1$ and $\test(r)$ fails.
+\item $j=m$, $e=1$, $q=n-1$ and $b=0$.
+\end{enumerate}
+Together with the structural bans in Section~\ref{positions} this
+completes the list. In particular a failed test on an outward scan
+with $e=0$ simply prevents the turn. Declaring such a failure hazardous
+would destroy good words by allowing a wrong guess of certificate.
+
+\section{A finite choice of the test table}\label{fixed}
+
+We now specify $G$, the wires and $n$ simultaneously. The purpose is to
+prove the following assertion without including any further family of
+defining relations.
+\begin{prop}\label{exact}
+One can choose a finite table for which, for every $h,k$ and every two
+proposals as above, all tests pass for some certificate if and only if
+the indicated ban or exchange belongs to the table itself.
+\end{prop}
+
+\begin{proof}
+Begin with an arbitrary scale $n\ge64$ and an arbitrary list of $n$
+four-wire tests with valid addresses. Let $W(x,y)$ be the wire in
+row $x$ and column $y\bmod4$, repeating the last row for unused indices
+$x\ge n$. Define three attributes of a wire. Its class is $0,1,2,3,4,5$
+respectively for a constant, $h$, $k$, an $x$-cell, a $y$-cell or a
+$z$-cell. Its address is the cell address or zero for a noncell.
+Its immediate value is the literal for a constant and zero otherwise.
+
+For $t,x,y\in D$, give $G(t,x,y)$ the values in the following table.
+Brackets around a condition denote its truth value in $\{0,1\}$.
+\begin{center}
+\begin{tabular}{cl@{\qquad}cl}
+\toprule
+$t$ & $G(t,x,y)$ & $t$ & $G(t,x,y)$\\
+\midrule
+0 & $[x=y]$ & 9 & $n-1$\\
+1 & $[x<y]$ & 10 & $x\bmod n$\\
+2 & $[x=1\ \wedge\ y=1]$ & 11 & $(x+1)\bmod n$\\
+3 & $[x=1\ \vee\ y=1]$ & 12 & $(x+1)\bmod(2n)$\\
+4 & $y$ if $x=1$, else $0$ & 13 & $\max(x-1,0)$\\
+5 & $0$ if $x=1$, else $y$ & 14 & class of $W(x,y)$\\
+6 & $y$ if $x=0$, else $x$ & 15 & address of $W(x,y)$\\
+7 & $n$ & 16 & immediate value of $W(x,y)$\\
+8 & $m$ & $>16$ & $0$\\
+\bottomrule
+\end{tabular}
+\end{center}
+All results are in $D$. Once the wire list is fixed this defines an
+ordinary function by lookup. In particular none of the last three
+lookups evaluates a test.
+
+Consider terms with leaves $0,\ldots,63$, $h$, $k$ and the 52 digit
+inputs. The sole operation is $G$, with \emph{all three arguments}
+allowed to be terms. There is a single finite term $T$, independent of
+the scale and the list, which returns $1$ precisely when the desired
+entry is listed. We spell out why this description is uniform.
+
+Equality, strict comparison and Boolean operations use rows $0$ to
+$5$. Selection between $a$ and $b$ under condition $c$ uses
+$G(6,G(4,c,a),G(5,c,b))$. A raw letter is accessible coordinate by
+coordinate, its phase supplied by $h$ or $h^+$. Tests for well formed
+letters, equal ports, and the unchanged neighbour in a single-letter
+move are fixed Boolean combinations of the coordinate tests above.
+Increments at positions where a successor is required below $2n$
+use row $12$. The bounds in the defining conditions ensure no wrap
+there. The two exceptional endpoint conventions are tested separately.
+
+For initial registers use the class and immediate value of each of the
+four wires. For an update, test if its class is at least three and its
+address equals the position. If so, select the appropriate digit $v$
+and send a register entry $u$ to $v$ for $u=0$, to zero for $u=v\ne0$,
+and to $u$ otherwise. This uses only selection and equality. The
+condition in \eqref{turn} is one occurrence of $G$ applied to three
+register entries and an equality test against the fourth. Thus even a
+test of a gate whose first argument is variable has a fixed expression.
+The apparent choices in \eqref{acq} are the actual fields of the
+proposed $L$ on the right, and the job in \eqref{start} is the field
+of the proposed $A$. Each exchange is checked by matching the four
+given letters. No disjunction over possible digit values is needed.
+Taking the disjunction of the listed cases, selected by $k$, gives $T$.
+
+To finish, list every node of the syntax tree of $T$, including leaves
+and repeated occurrences. Let the list length be $N$ and now set
+$n=N+64$. For a subterm $t$ let $\omega(t)$ be its input or constant wire
+if it is a leaf. Otherwise let $\omega(t)$ be the $z$-wire at the first
+occurrence of $t$ in the list, indexed from zero. For each node
+$t=G(u,v,w)$ insert the test
+\[
+                (\omega(u),\omega(v),\omega(w),\omega(t)).
+\]
+For a leaf use
+the always true test $(0,0,0,1)$, with entries denoting constant wires.
+For the remaining rows use $(0,\omega(T),1,1)$, which asserts $\omega(T)=1$.
+All referenced addresses are below $m$, since $N<n$ and $n+12<m$.
+This defines the wire list and hence $G$ without any recursion.
+
+In a passing certificate, induction on the subterm shows that every
+wire $\omega(t)$ carries the value of $t$ for this very $G$. The remaining
+rows force $T=1$. Conversely, if $T=1$, store at each listed node its
+evaluated value, with zeros elsewhere. Every test passes. The term's
+uniform meaning applies to the specific table just constructed, proving
+the proposition.
+\end{proof}
+
+\section{Simulation and recovery}\label{normalize}
+
+Fix this choice of data and let $f$ be any model. For a list $u$ of
+triples write $L(u)$ for its successive left letters starting at
+position zero. For a list $v$ of triples write $R_j(v)$ for the
+successive right letters starting at position $j+1$. The parameter $h$
+is kept fixed. Write $C_b(u)$ for the idle string starting with
+$I_0(0)$ and then $I_{i+1}(\pi_b(u_i))$ in increasing order of $i$.
+For a list of length $m$ this covers two whole blocks.
+
+\begin{lem}\label{simulate}
+The assignment $a\mapsto\val{E(a)}_f$ is a model.
+\end{lem}
+\begin{proof}
+A pair whose phases are not successive modulo $n$ gives an immediate
+port mismatch between its two encoded blocks. This holds on both sides
+of an exchange, since phases are unchanged. Suppose now the phases
+are $h,h^+$. For a ban choose the same pair on both decks. For an
+exchange choose its two listed sides. Take the clean representatives
+of the decks and use Proposition~\ref{exact} to supply the $z$-column.
+
+Start with \eqref{start}, with job zero for a ban and job one for an
+exchange. Use \eqref{acq} from left to right with the given triples,
+and \eqref{begin}. For each test, slide the head left by \eqref{slide}
+until position zero. It has read each address once. The test passes,
+so turn by \eqref{turn}, slide back and use \eqref{advance} if another
+test remains. In the last return state a ban encounters hazard~3.
+For an exchange use \eqref{switch}, then undo all scans and release the
+data by reversing \eqref{acq} and \eqref{start} with job two. This
+exposes the second clean proposal. Every single-letter operation has
+a neighbour inside the two blocks. Hence the required equality of values,
+or vanishing, holds under $f$.
+\end{proof}
+
+\begin{lem}\label{recover}
+A closed word of nonempty value under $f$ can be changed to $E(w)$
+for some word $w$, preserving value and length.
+\end{lem}
+\begin{proof}
+Read the word from an ordinary port. An idle letter is kept. Any other
+letter accessible there begins at $B(h,0)$. The port rules force a run
+of $L$ letters and then exactly one head $A$ or $F$. The run may be
+empty, and cannot reach the end of the closed word at an internal port.
+If the head is $A_j(b)$ there are $j$ preceding left letters carrying
+some $u$. Reverse \eqref{acq} and \eqref{start} to get $C_b(u)$. For
+$j=0$ there is a neighbour to the right because $J_h(1)$ is not a cut.
+For $j>0$ the release already has a neighbour inside its own interval.
+
+If the head is $F$, the right letters are forced all the way to
+$Q(h,m+1)$. The resulting interval has the form
+\[
+             L(u)\,F_j(b,q,e,r)\,R_j(v),
+         \qquad |u|=j,\qquad |uv|=m .
+\]
+This need not be a configuration reached from clean data. Slide the
+head to the right endpoint, using that each update is an involution.
+Hazard~1 forces the resulting register to equal $s_q$. In particular
+the original register must have been the result of reading exactly the
+suffix $v$ from right to left starting with $s_q$.
+
+If $e=1$, slide from that endpoint to the leftmost position. The
+register now contains the four wire values for the whole interval.
+Hazard~2 forces a pass. Undo the turn and slide to the right in mode
+zero. We are now at the beginning of test $q$. If $q>0$, reverse
+\eqref{advance}, obtaining the end of test $q-1$, and repeat. The
+process reaches \eqref{begin} and releases all acquired cells to
+$C_b(uv)$. Encountering a ban anywhere would contradict the original
+nonempty value, since all the operations preserve the interval in its
+context.
+
+Each replacement above ends at the original ordinary port, so the rest
+of the word can be treated in the same way. The resulting idle word is
+a concatenation of whole blocks because both endpoints are cuts.
+Equation~\eqref{pad} puts the unused positions in canonical form.
+The empty word requires no moves.
+\end{proof}
+
+Together, Lemmas~\ref{time}, \ref{simulate} and \ref{recover} give all
+four hypotheses of Lemma~\ref{shrink}. Thus every square of a nonempty
+word has value zero. It remains to rule out the possibility that all
+long words vanish.
+
+\section{A model that preserves encoded words}\label{lift}
+
+\begin{prop}\label{up}
+If $w$ is live, then so is $E(w)$.
+\end{prop}
+
+\begin{proof}
+Fix a model $f$ on $S$ in which $w$ has nonempty value. We construct
+a new model $g$. Its ordinary states are triples $B(h,\xi,s)$, with
+$s\in S$ and $\xi$ a list of fewer than $n$ data digits. Such a state
+lies at port $B(h,|\xi|)$. Its other states are
+\[
+      P(h,u,s),\quad Q(h,v,t)
+      \qquad(1\le |u|,|v|\le m),
+\]
+with lists of triples. The first is at port $P(h,|u|)$ and the second
+at port $Q(h,m+1-|v|)$. For empty lists use the following conventions
+on states.
+\[
+ P(h,\epsilon,s)=B(h,\epsilon,s),\qquad
+ Q(h,\epsilon,t)=B(h^{++},\epsilon,t).
+\]
+In each description below variables in a transition range over all
+possible values satisfying the stated conditions. Ill formed letters
+are assigned the empty relation.
+
+\paragraph{Idle letters.}
+The letter $I(h,i,x)$ acts on states $B(h,\xi,s)$ with $|\xi|=i$.
+Append to $\xi$ the digit $x$ if $1\le i\le13$, and zero otherwise.
+For $i<n-1$ retain $s$ and $h$ with that longer list. At $i=n-1$
+decode the completed list to $a$ of phase $h$ and go to
+$B(h^+,\epsilon,t)$ for every $(s,t)\in f(a)$. In particular
+\begin{equation}\label{idleact}
+  B(h,\epsilon,s)\ \xrightarrow{E(a)}\
+       B(h^+,\epsilon,t)
+   \quad\Longleftrightarrow\quad (s,t)\in f(a)
+   \qquad (p(a)=h).
+\end{equation}
+Unused digits have no effect, giving \eqref{pad} exactly.
+
+\paragraph{Left and right letters.}
+The action of $L_j(d)$ appends $d$ to a list, and that of $R_j(d)$
+removes its prescribed first entry. Precisely, the transitions are
+\[
+\begin{aligned}
+ P(h,u,s)&\longrightarrow P(h,ud,s) &&(|u|=j),\\
+ Q(h,dv,t)&\longrightarrow Q(h,v,t) &&(j+|v|=m).
+\end{aligned}
+\]
+Here juxtaposition with a triple denotes concatenation with a singleton.
+
+\paragraph{Acquisition.}
+The letter $A_j(b)$ takes $P(h,u,s)$, where $|u|=j$, to exactly the
+ordinary states obtained by reading $C_b(u)$ from $B(h,\epsilon,s)$
+using the idle action. These states lie at port $J_h(j+1)$. For
+$j=0$ this gives \eqref{start}. For \eqref{acq} the two sides both
+apply the idle action of $C_b(ud)$ from the same ordinary state,
+since that word is $C_b(u)$ followed by $I_{j+1}(\pi_b(d))$.
+
+\paragraph{The scanning head.}
+For a full list $D'=uv$ of $m$ triples, let $V_b(D')$ denote the
+product under $f$ of the two letters decoded on side $\pi_b$.
+Write $\rho_q(j,v)$ for the result of starting at $s_q$ and applying
+the updates from position $m-1$ down to $j$ on $v$, where
+$j+|v|=m$. Write $D_\ell(D')$ for the conjunction of tests
+$0,\ldots,\ell-1$ on this list, with $D_0$ true. These quantities
+also depend on $h$ and $k$.
+
+The transitions of $F_j(b,q,e,r)$ go from $P(h,u,s)$ to $Q(h,v,t)$
+exactly under the conditions
+\begin{equation}\label{invariant}
+\begin{gathered}
+ |u|=j,\qquad j+|v|=m,\qquad r=\rho_q(j,v),\\
+ D_{q+e}(uv), \qquad (s,t)\in V_b(uv).
+\end{gathered}
+\end{equation}
+This completes the definition of $g$. We verify every remaining rule.
+
+At position $m$ the suffix is empty, so the register is $s_q$. For
+$q=e=0$ no test is required. The action is precisely that of the idle
+two-block string selected by $b$ by \eqref{idleact} and the masking
+of unused digits. This gives \eqref{begin}. In \eqref{slide} both
+sides use the same list $udv$, with the occupied cell $d$ transferred
+between the prefix and suffix. The register condition agrees in both
+directions because
+\[
+     \rho_q(j,dv)=U_{q,j,d}(\rho_q(j+1,v))
+\]
+and the update is an involution. At the left end the register contains
+the entire test input. The extra condition for $e=1$ is exactly the
+guard of \eqref{turn}. At the right end both sides of \eqref{advance}
+require the same first $q+1$ tests. At \eqref{switch} all $n$ tests
+have passed. By Proposition~\ref{exact} the two decoded pairs form a
+listed exchange, so their products under $f$ agree. This proves equality
+of the two relations in \eqref{switch}.
+
+Structural bans hold because transitions respect their ports.
+Condition~\eqref{invariant} excludes hazards 1 and 2. At hazard~3
+the certificate proves a listed ban, so the corresponding $V_0(uv)$
+is empty. All the bans therefore hold, and $g$ is a model.
+
+Finally, consecutive letters of $w$ must have successive phases by the
+port rule and Lemma~\ref{time}. For a one-letter word no compatibility
+is required. Lift any nonempty run of $w$ by \eqref{idleact}, using
+the appropriate ordinary state at each block boundary. This gives a
+nonempty run of $E(w)$ under $g$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{main}]
+Take the raw alphabet and all the pair rules above. This is a finite
+list, since $n$ is fixed. Include the zero letter and its absorption
+equations. By Lemmas~\ref{semantic} and \ref{shrink}, every square is
+zero. A single raw letter is live, since assigning every letter the
+one-pair relation $\{(0,1)\}$ makes all products of two letters empty.
+By Proposition~\ref{up} its iterated encodings are live. Their lengths
+are $1,n,n^2,\ldots$, so Lemma~\ref{semantic} distinguishes them all.
+\end{proof}
+
+\section{A second construction with no common exponent}\label{rows}
+
+For Theorem~\ref{unbounded} we need two properties of the table just
+constructed. It has arbitrarily long live words, and no nonempty word
+has a live square. We will use it between successive markers. Another
+finite table will control the markers. In this part a table may also
+ban a single letter or exchange one letter for another. These are
+ordinary defining equations, and Lemma~\ref{semantic} still applies
+with exactly the same proof.
+
+The control has a useful elementary interpretation. A row is a unary
+counter with a capacity fixed by the length of its body. A block of
+identical rows of length $t+1$ can survive $t+1$ ticks. To prevent
+indefinite repetitions, adjacent counters compare their readings by
+taking simultaneous steps. We first prove the needed facts at the
+level of whole rows, then implement the comparisons by finitely many
+letter equations.
+
+\subsection{Rows and their equations}
+
+All parameters other than the bit $\ell\in\{0,1\}$ are nonnegative
+integers. Use the four kinds of rows in this table. The notation
+$H=A_0$ and $L=A_1$ will be convenient.
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+Row & Capacity & Input port & Output port\\
+\midrule
+$Z(t)$ & $t$ & $*$ & $*$\\
+$A_\ell(i,t)$ & $i+t$ & $*$ & $*$\\
+$T_\ell(r,s,t)$ & $r+s+t$ & $*$ & $\ell$\\
+$V_\ell(k,u)$ & $k+1+u$ & $\ell$ & $*$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The body of each row has length one more than its capacity. Ban every
+adjacent pair with unequal adjoining ports. Impose the following
+equations in addition, using juxtaposition for the product.
+\begin{align}
+ Z(t)&=H(0,t),\label{rstart}\\
+ L(i,t)A_\ell(0,u)&=0,\qquad
+ H(i,t)A_\ell(j+1,u)=0,\label{rguard}\\
+ H(i,t)Z(0)&=0,\label{rthin}\\
+ H(i,t)Z(u+1)&=T_0(0,i,t)V_0(0,u),\label{rtake}\\
+ T_\ell(r,s+1,t)V_\ell(k,u+1)
+     &=T_\ell(r+1,s,t)V_\ell(k+1,u),\label{rmove}\\
+ T_\ell(0,s,t)V_\ell(k+1,u)&=0,\qquad
+ T_\ell(r+1,s,t)V_\ell(0,u)=0,\label{runequal}\\
+ T_\ell(r,s+1,t)V_\ell(k,0)&=0,\label{rfull}\\
+ T_\ell(i,0,t)V_\ell(k,u)&=L(i,t)A_\ell(k+1,u).\label{rgive}
+\end{align}
+These are requirements on the values of row words in models of the
+future finite table. No row will be a generator in that presentation.
+
+\begin{lem}\label{rowbound}
+In any assignment of binary relations satisfying the row equations
+and bans, a row word of nonempty value and capacities at most $N$
+has at most $2N+4$ rows.
+\end{lem}
+\begin{proof}
+A pair $T_\ell(r,s,t)V_\ell(k,u)$ of nonempty value has $r=k$.
+Indeed, decrease $r$ and $k$ simultaneously by reversing
+\eqref{rmove} until at least one is zero. If the other is positive,
+\eqref{runequal} applies. In the forward direction \eqref{rmove}
+decreases $s$ and $u$ until $s=0$ or the pair is banned by
+\eqref{rfull}. Hence $u\ge s$, and \eqref{rgive} gives the pair
+\[
+             L(r+s,t)A_\ell(r+s+1,u-s).
+\]
+Each of these moves preserves the separate capacities. By the ports,
+after discarding a possible initial $V$ and final $T$, all remaining
+$T,V$ occur in matching pairs. Replace them as just described. Replace
+each $Z$ using \eqref{rstart}.
+
+A surviving $L(i,t)A_\ell(j,u)$ must have $j=i+1$. The case $j=0$
+is banned, and for $j>0$ the inverse of \eqref{rgive} reduces the
+claim to the equality of the first parameters of $T$ and $V$.
+In particular we can perform
+\[
+ L(i,t)H(i+1,u)=H(i,t)H(0,i+u+1)
+\]
+by reversing \eqref{rgive}, \eqref{rmove} and \eqref{rtake} and
+using \eqref{rstart}. As this removes one $L$, iteration leaves a
+string of $H$ rows followed by a string of $L$ rows. The ranks $i$
+in the latter increase by one, so there are at most $N+1$ such rows.
+
+In an $H$ string of length at least two, the second rank has to be
+zero by \eqref{rguard}. A nonzero pair $H(i,t)H(0,m)$ has $m>0$ by
+\eqref{rthin}. Apply \eqref{rtake} and move forward as above. The
+result is $L(i,t)H(i+1,m-i-1)$, with $m\ge i+1$. Continuing along the
+string raises the current rank by one at every row, and it can never
+exceed $N$. This bounds the number of $H$ rows by $N+1$ as well.
+Restoring the two possible endpoints proves the assertion.
+\end{proof}
+
+\subsection{Why high powers survive}
+
+Define states $E(v)$, $P(v,i)$ and $U(\ell,v,i,r)$ in disjoint
+families. Write
+\[
+ I(v,i)=
+ \begin{cases}E(v)&i=0,\\P(v,i)&i>0,\end{cases}
+ \quad
+ D_\ell(v,i)=
+ \begin{cases}E(v+1)&\ell=0,\\P(v+1,i+1)&\ell=1.\end{cases}
+\]
+The following transitions define a relation $\rho$ for each row.
+In the $T$ line put $i=r+s$. In the $V$ line $i$ is free.
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Row & Transition & Condition\\
+\midrule
+$Z(t)$ & $E(v)\to E(v+1)$ & $v\le t$\\
+$A_\ell(i,t)$ & $I(v,i)\to D_\ell(v,i)$ & $i\le v\le i+t$\\
+$T_\ell(r,s,t)$ & $I(v,i)\to U(\ell,v+1,i,r)$ & $i\le v\le i+t$\\
+$V_\ell(k,u)$ & $U(\ell,v,i,k)\to D_\ell(v,i+1)$ & $i+1\le v\le k+1+u$\\
+\bottomrule
+\end{tabular}
+\end{center}
+These relations satisfy every row rule. Indeed, the product of a
+$T_\ell(r,s,t)$ and a $V_\ell(k,u)$ has precisely the transitions
+\[
+ I(v,i)\longrightarrow D_\ell(v+1,i+1)
+ \quad\text{for}\quad
+ i=r+s,\quad r=k,\quad i\le v\le i+t,\quad v\le k+u .
+\]
+This gives \eqref{rmove}--\eqref{rfull} directly. At $s=0$ the
+intermediate $P$ state in the right side of \eqref{rgive} forces the
+same equality $i=k$, giving \eqref{rgive}. With $r=k=0$ and $\ell=0$
+the formula gives \eqref{rtake}. The ports and the first three rules
+follow from the state types and time bounds. In particular
+$\rho(Z(t))^{t+1}$ contains the transition $E(0)\to E(t+1)$.
+
+\section{Realizing row equations over a finite alphabet}\label{compile}
+
+Encode a row by an opening marker with its type, ordinary cells from
+$\{a,b,c,x\}$, and a common closing marker $\$$. The bit is part of
+the type. The four codes are
+\[
+\begin{array}{ll}
+ Z(t) & O_Z\,b^{t+1}\,\$,\\
+ A_\ell(i,t) & O_{A_\ell}\,a^{i+1}b^t\,\$,\\
+ T_\ell(r,s,t) & O_{T_\ell}\,c^r a^{s+1}b^t\,\$,\\
+ V_\ell(k,u) & O_{V_\ell}\,x a^{k+1}b^u\,\$ .
+\end{array}
+\]
+Denote this alphabet by $\Gamma$. In strings of ordinary, unmodified
+symbols allow the following continuations.
+\[
+\begin{array}{c|ccccccccc}
+ \text{symbol} & \$ & O_Z & O_{A_\ell} & O_{T_\ell} & O_{V_\ell} & x & c & a & b\\
+ \hline
+ \text{next} & O_{\bullet} & b & a & c,a & x & a & c,a & a,b,\$ & b,\$
+\end{array}
+\]
+Thus a string from just after a closing marker through the next closing
+marker must be exactly one row. The displayed runs of equal cells and
+the opening type uniquely determine all its parameters.
+
+Define an interpretation $R$ of $\Gamma$ by relations on a set $Y$.
+Outside a row, a state is just a state of $\rho$ and its previous symbol
+is taken to be $\$$. An opening marker changes such a state into an
+inside state recording the initial state, type and empty body. Each
+ordinary cell appends itself to the recorded body. The previous symbol
+inside a row is the last cell, or the opening if the body is empty.
+A closing marker requires a full row code and returns to an outside
+state by its $\rho$ transition. Require the displayed continuation
+test at each step. An opening can only be read outside, a cell or
+closing marker only inside. Consequently the relation of a complete
+row code is exactly its $\rho$ relation on the outside states, with
+no further transitions. A forbidden adjacent pair has empty product.
+
+\subsection{Finite patterns}
+
+A pattern is a list of pairs $(d,e)$ of symbols in $\Gamma$, each with
+the same marker status, that is, either both markers or both ordinary.
+A pair may be starred if both symbols are ordinary. Its two projections
+are read in parallel. Each unstarred pair occurs once and a starred
+pair is repeated any nonnegative number of times, the same on both
+sides. Counts of different stars are independent. Write
+$(u,v)\in\mathcal L(p)$ for such a pair of words. A flag chooses
+one of two requirements on the projections, namely equality of their
+values or vanishing of the first.
+
+\begin{lem}\label{finiteprogram}
+Fix a finite list of flagged patterns, each starting with an
+unstarred pair and having at most $24$ further pieces. Suppose every
+expansion of every listed pattern meets its requirement under $R$.
+There is a finite control table with distinguished plain symbols
+$\overline d$ for $d\in\Gamma$, and a marker status for every letter,
+satisfying the following properties.
+\begin{enumerate}
+\item All exchanges preserve the marker status of each position.
+There is a model in which every nonempty run of $R$ on $u$ lifts to
+a run on the plain copy $\overline u$, with endpoints given by fixed
+copies of the original states.
+\item Forbidden adjacent plain pairs are banned. Every expansion of
+every listed pattern meets its requirement on the plain copies in
+every model of the table.
+\item If a word containing a marker has all its positive powers live,
+then a plain word containing a marker has all its positive powers live.
+\end{enumerate}
+\end{lem}
+
+\begin{proof}
+A node consists of a flag and a pattern of at most $24$ pieces. Use a
+separate initial port $\bot$. Each edge $e$ goes from a port to a node,
+carrying a pair of symbols $d_0(e),d_1(e)$. The following list defines
+all edges.
+\begin{enumerate}
+\item From $\bot$ take one edge for each listed pattern. Read its first
+pair and go to the remaining list with the given flag.
+\item From a node skip any number of leading starred pieces. Read the
+next pair. Remove the piece if it is unstarred, or retain it at the
+start of the remaining list if it is starred. Go to this new list with
+the flag unchanged.
+\end{enumerate}
+Both components of an edge have the same marker status. An edge out
+of a node never increases the list length, and strictly decreases it
+if it carries a marker.
+
+Besides the plain letters, take a lock $K_e$ and two heads $J_e^b$
+for $b=0,1$ on each edge. They have the marker status of the edge.
+Plain letters go from $\bot$ to $\bot$. A lock uses its edge ports,
+and a head goes from the edge input to $\bot$. Ban every adjacent pair
+with incompatible ports and every forbidden plain continuation. Impose
+the start equation $\overline{d_b(e)}=J_e^b$ for each edge out of
+$\bot$. For successive edges $e,f$ impose
+\begin{equation}\label{advancehead}
+       J_e^b\,\overline{d_b(f)}=K_e J_f^b .
+\end{equation}
+If every remaining piece at the target of $e$ is starred, impose
+$J_e^0=J_e^1$ for an equality flag or $J_e^0=0$ for a vanishing flag.
+This completes the finite table. All exchanges preserve the marker
+status at each position.
+
+To prove (1), a history at $\bot$ is a pair of identity relations on
+$Y$. A history at a node with pattern $p$ is a pair $(P,Q)$ of
+relations on $Y$ such that for every $(u,v)\in\mathcal L(p)$ the
+two relations $P\val u_R$ and $Q\val v_R$ meet the flagged requirement.
+Along an edge update the history to
+\[
+                  \bigl(P R(d_0(e)),Q R(d_1(e))\bigr).
+\]
+The result is a history at the target. For an initial edge this is the
+hypothesis on the listed pattern. For other edges, prepending the
+consumed pair to any expansion of the new list gives an expansion of
+the old one.
+
+A state consists of an initial point $y\in Y$, a port and a history
+there. At $\bot$ write this state simply as $[y]$. The plain symbol
+$\overline d$ takes $[y]$ to $[z]$ for $(y,z)\in R(d)$. A lock
+$K_e$ follows $e$, retaining $y$ and updating the history. A head
+$J_e^b$ requires the input port of $e$. It returns to $[z]$ for each
+$z$ reached from $y$ by the selected component of the updated history.
+These actions respect the ports and the plain continuation bans.
+They agree on the start equation by the initial history. Both sides
+of \eqref{advancehead} act by the chosen history followed by the two
+chosen symbols. At a final node the empty pair is an expansion, so
+the history condition enforces the final equation or ban. This proves
+(1).
+
+For (2), read any given expansion with these edges. Start a head
+on side zero. By \eqref{advancehead} it traverses the expansion and
+reaches a node permitting the empty pair. Use the final rule, then
+in the equality case reverse the traversal on the other side.
+
+To prove (3), first note that any cyclic rotation of a word having
+all powers live has this same property. Indeed $(vu)^k$ is a factor
+of $(uv)^{k+1}$. The live square forces port matching around the
+cycle. If every symbol is a lock, the lengths of the node patterns
+cannot increase and strictly decrease at any marker. This precludes
+a cycle with a marker. Rotate just after an output at $\bot$. The
+word is now a concatenation of plain letters and strings consisting of
+zero or more locks followed by one head. Reverse \eqref{advancehead}
+in each such string and reverse the head start. The resulting word is
+plain, has the same marker positions, and has equal value in every
+model. This operation does not require that any initial lock was
+obtained by an earlier forward computation.
+\end{proof}
+
+\subsection{The comparison programs}
+
+Write $\langle p\rangle$ for the plain word coding row $p$. We now
+give the finite pattern list for Lemma~\ref{finiteprogram}. The values
+of these words will satisfy all the row equations in every model of
+the control table. Write $d$ for the
+unchanged pair $(d,d)$ and $\binom{d}{e}$ for a changed column
+$(d,e)$. A star allows unrestricted repetition of a column. Each row in a program has
+its prescribed opening pair and an unchanged closing marker.
+
+An unmodified row body has its displayed form with each free power
+$n$ replaced by a star and each $n+1$ by a literal followed by a
+star. For the port ban use the body pattern
+$x^*c^*a^*b^*$ on each of the two rows. Every successful reading of
+one of these blocks is a genuine row of the indicated opening type,
+so mismatched types have zero product. This includes all the required
+instances. For the other bans use the two unmodified row bodies with
+their indicated parameters. In particular a parameter fixed to zero
+has no star and a power $n+2$ uses two literals and a star. Each free
+parameter in a ban occurs in only one body.
+
+For \eqref{rstart} change the opening from $Z$ to $A_0$ and use the
+body $\binom{b}{a}b^*$. For the three remaining equations the paired
+bodies, with the opening types read from the equations, are as follows.
+\begin{center}
+\renewcommand{\arraystretch}{1.6}
+\begin{tabular}{cll}
+\toprule
+Equation & First body & Second body\\
+\midrule
+\eqref{rtake} & $a\,a^*b^*$ & $\binom{b}{x}\binom{b}{a}b^*$\\
+\eqref{rmove} & $c^*\binom{a}{c}a\,a^*b^*$ &
+ $x\,a\,a^*\binom{b}{a}b^*$\\
+\eqref{rgive} & $\binom{c}{a}^{\!*}a\,b^*$ &
+ $\binom{x}{a}a\,a^*b^*$\\
+\bottomrule
+\end{tabular}
+\end{center}
+For example, the stars in \eqref{rmove} have counts $r,s,t,k,u$
+in that order. On the left this gives $c^ra^{s+2}b^t$ and
+$xa^{k+1}b^{u+1}$. On the right these become $c^{r+1}a^{s+1}b^t$
+and $xa^{k+2}b^u$. Thus the simultaneous step uses no comparison of
+two independently quantified lengths in a single pattern. All the
+patterns have fewer than $24$ pieces after the opening. As the row
+relations $\rho$ satisfy the requirements, so does $R$ on these codes.
+Lemma~\ref{finiteprogram}(2) proves the claim.
+
+\begin{prop}\label{markedpower}
+For the finite control table, every word containing a marker has a
+positive power that is not live. For every $t$, the word
+$\langle Z(t)\rangle^{t+1}$ is live.
+\end{prop}
+\begin{proof}
+Suppose all powers of a word with a marker were live. By
+Lemma~\ref{finiteprogram}(3) we can suppose that the word is plain.
+The live square forces the continuation test around the entire cycle.
+Every opening is preceded by a closing marker. Thus we can rotate to
+start just after a closing marker and obtain a nonempty concatenation
+of whole row codes. Let $N$ be the greatest capacity among them.
+Every power of the rotated word is live. In the model witnessing that
+power, the row values satisfy the equations by the comparison programs.
+Taking more than $2N+4$ copies contradicts Lemma~\ref{rowbound}. The
+other assertion follows by lifting the run from $E(0)$ to $E(t+1)$
+constructed in Section~\ref{rows}.
+\end{proof}
+
+\section{Combining the two finite tables}\label{combine}
+
+Let $C$ be the control alphabet, with marker function $\mu$, and let
+$B$ be the finite alphabet of the square-zero table of
+Theorem~\ref{main}, before adjoining zero. Take $C\times B$ as the
+new alphabet. Apply each control ban or exchange with arbitrary
+second coordinates, leaving those coordinates unchanged. On a pair
+of consecutive nonmarkers apply all bans and exchanges of $B$ to
+the second coordinates, keeping the controls unchanged. Finally adjoin
+zero and the absorption equations. This is a finite presentation.
+
+\begin{proof}[Proof of Theorem~\ref{unbounded}]
+Take any model $f$ of the combined table. The relations
+\[
+           g(c)=\bigcup_{d\in B} f(c,d)
+\]
+give a model of the control table. Indeed products distribute over
+unions, and the control rules apply with every choice of second
+coordinates. Similarly
+\[
+           h(d)=\bigcup_{\mu(c)=0} f(c,d)
+\]
+gives a model of the square-zero table. In particular, if a word with
+a marker had all its powers live, its control projection would also
+have all powers live, contrary to Proposition~\ref{markedpower}.
+For a nonempty word with no marker, liveness of the square would imply
+liveness of a square of nonempty second coordinates, again impossible.
+The witnessing models need not be the same for different powers. By
+Lemma~\ref{semantic} the presented semigroup is nil.
+
+Now fix $k>0$. Choose a live $B$-word $w$ of length $t+1\ge k$, and
+a model $h$ with a run on $w$. Form a word $W$ whose controls are
+$\langle Z(t)\rangle$, with $w$ on the ordinary cells and any fixed
+second coordinate on the two markers. Use the model $g$ of
+Lemma~\ref{finiteprogram}(1). On the Cartesian product of its state
+set with that of $h$, assign the relation
+\[
+    f(c,d)=g(c)\times
+      \begin{cases}
+         h(d) & \mu(c)=0,\\
+         \text{the full relation} & \mu(c)=1 .
+      \end{cases}
+\]
+Composition factors coordinatewise. Control exchanges preserve all
+marker positions, so they also preserve the second factor. The
+second-coordinate rules apply only on nonmarkers. This verifies
+every rule of the combined table.
+
+The first factor has a run on $k$ copies of $\langle Z(t)\rangle$.
+In the second factor the full relation at a marker lets us resume
+the chosen run of $w$ at each copy. Thus $W^k$ is live. As $k$ is
+arbitrary, there is no common bound on the nil indices. These powers
+give live words of unbounded length, so the semigroup is infinite by
+Lemma~\ref{semantic}.
+\end{proof}
+
+
+\section{Formal verification}
+
+The accompanying Lean project contains four theorem statements in
+\fr{Interface.lean}. That file uses the Lean prelude alone. We also inspected the
+constants in each compiled statement body. All are from the prelude,
+including the list operations used to evaluate a word.
+The first statement describes the congruence generated by a finite list
+of word equations, as the intersection of all congruences containing the
+list. It requires a finite list covering the alphabet, nonempty sides of
+every equation, a zero letter, vanishing of every square of a nonempty
+word, and a sequence of pairwise inequivalent nonempty words.
+Allowing the empty word as a context does not introduce a generator for
+an identity.
+
+The second statement exhibits an associative multiplication on a type
+containing an injective image of $\mathbb N$, with an absorbing zero and
+zero squares. The finite presentation is certified by its universal
+property. Every assignment of the generators into any semigroup
+satisfying the listed equations extends uniquely to a homomorphism.
+The file \fr{Square/Universal.lean} proves this from the first statement
+by forming the quotient of the nonempty words.
+
+The third and fourth statements give the corresponding two formulations
+of Theorem~\ref{unbounded}. Both require a separate positive vanishing
+power for every word or element, and a witness surviving each prescribed
+positive power. The universal formulation uses multiplication iterated
+$k-1$ times starting at the element itself for the $k$th power.
+The bridge is in \fr{Index/Universal.lean}.
+
+For convenience the intermediate Lean definitions allow raw records
+with arbitrary natural-number fields. Every pair containing an
+out-of-range record is banned. The record bounds are preserved by the
+exchanges, so a model on the finite subalphabet extends by the empty
+relation on all other records. The construction of long words takes
+place entirely in the finite subalphabet. The relevant reductions and
+the restriction to this alphabet are in \fr{Square/Theorem.lean}.
+
+The combined dependency closure of all four theorems was exported and checked
+by Lean, its paranoid kernel build, Lean4Lean, Nanoda, Con-Leche and
+Con-Ron. The two latter checks ran in verified mode.
+
+The following declarations were checked using Lean 4.35.0.
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Result & Word equations & Universal property\\
+\midrule
+Theorem~\ref{main} & \fr{squareZero} & \fr{infiniteSquareZeroSemigroup}\\
+Theorem~\ref{unbounded} & \fr{unboundedNilIndex} & \fr{unboundedNilSemigroup}\\
+\bottomrule
+\end{tabular}
+\end{center}
+The only foundational dependencies reported for each are
+\fr{propext}, \fr{Classical.choice} and \fr{Quot.sound}. The project
+does not depend on a formalization of any previously published
+construction.
+
+\begin{thebibliography}{9}
+
+\bibitem{IKfirst}
+I.\,A.~Ivanov-Pogodaev and A.\,Ya.~Kanel-Belov,
+Finitely presented nilsemigroups: complexes with the property of uniform
+ellipticity, \emph{Izvestiya: Mathematics} \textbf{85} (2021), 1146--1180.
+\href{https://doi.org/10.1070/IM8978}{doi:10.1070/IM8978}.
+
+\bibitem{IK}
+I.\,A.~Ivanov-Pogodaev and A.\,Ya.~Kanel-Belov,
+Construction of a nilsemigroup of paths in a countable family of uniformly
+elliptic complexes, \emph{Algebra and Logic} \textbf{63} (2025), 410--438.
+\href{https://doi.org/10.1007/s10469-025-09803-3}{doi:10.1007/s10469-025-09803-3}.
+Russian manuscript \href{https://arxiv.org/pdf/2206.11031\#page=22}{arXiv:2206.11031}, p.~22.
+
+\bibitem{IP23}
+I.\,A.~Ivanov-Pogodaev, A semigroup of paths on a sequence of uniformly
+elliptic complexes, \emph{Funct. Anal. Appl.} \textbf{57} (2023), 117--142.
+\href{https://doi.org/10.1134/S0016266323020041}{doi:10.1134/S0016266323020041}.
+Russian original, pp.~41--74.
+\href{https://doi.org/10.4213/faa4099}{doi:10.4213/faa4099}.
+
+\bibitem{four}
+I.\,A.~Ivanov-Pogodaev, An infinite finitely presented semigroup with
+identity $x^4=0$, \emph{Russian Mathematical Surveys} \textbf{81} (2026),
+382--384. \href{https://doi.org/10.4213/rm10276e}{doi:10.4213/rm10276e}.
+
+\bibitem{He}
+Z.~He, Two generators for an infinite finitely presented nilsemigroup
+of bounded index, Zenodo, 3 December 2026.
+\href{https://doi.org/10.5281/zenodo.24776554}{doi:10.5281/zenodo.24776554}.
+
+\bibitem{talk}
+A.\,Ya.~Kanel-Belov, Finitely presented nil-semigroups and aperiodic
+tilings, \href{https://www.mathnet.ru/php/seminars.phtml?option_lang=rus\&presentid=33714}{Math-Net.Ru seminar abstract 33714}
+(in Russian), 29 December 2021.
+
+\bibitem{OpenAI}
+OpenAI, \emph{An infinite finitely presented periodic group}, preprint,
+23 September 2026, \S2, especially the local word rules, clean simulation
+and recovery of arbitrary words.
+\href{https://github.com/openai/math/blob/main/preprints/An-infinite-finitely-presented-periodic-group-September-23-2026/paper.pdf}{Manuscript in the OpenAI mathematics repository}.
+
+\end{thebibliography}
+\end{document}

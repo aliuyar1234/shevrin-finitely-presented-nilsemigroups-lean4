@@ -1,0 +1,18 @@
+name = "SquareZero"
+version = "1.0.0"
+defaultTargets = ["Proof"]
+[leanOptions]
+autoImplicit = false
+warningAsError = true
+
+[[lean_lib]]
+name = "Interface"
+
+[[lean_lib]]
+name = "Square"
+
+[[lean_lib]]
+name = "Proof"
+
+[[lean_lib]]
+name = "Index"

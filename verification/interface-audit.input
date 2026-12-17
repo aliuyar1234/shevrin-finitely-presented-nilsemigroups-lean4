@@ -1,0 +1,17 @@
+import Lean
+import Interface
+
+open Lean in
+run_cmd do
+  let env ← getEnv
+  for root in [`Statement, `UniversalStatement, `IndexStatement, `IndexUniversalStatement] do
+    let some ci := env.find? root | throwError "missing interface {root}"
+    let some body := ci.value? | throwError "no definition for {root}"
+    let used := (body.getUsedConstants ++ ci.type.getUsedConstants).toList.eraseDups
+    for name in used do
+      let some i := env.getModuleIdxFor? name | throwError "unattributed dependency {name}"
+      let modName := env.header.moduleNames[i.toNat]!
+      unless (`Init).isPrefixOf modName do
+        throwError "non-prelude dependency of {root} through {name} in {modName}"
+    IO.println s!"{root} uses {used.length} direct constants, all in Init, no project constants."
+    IO.println (String.intercalate " " (used.map toString))

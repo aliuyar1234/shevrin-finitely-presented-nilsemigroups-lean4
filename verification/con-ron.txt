@@ -1,0 +1,12 @@
+con-ron: parse done: 3860 fold records — the file's 3859, 1 built-in prelude records synthesised; store 507282 expression, 69 level, 27693 name nodes t=0.087s (parse 0.087s)
+con-ron: install 0/3860 inductive Eq t=0.099s
+con-ron: install 1000/3860 def _private.Init.Data.Int.Lemmas.0.Int.subNatNat_elim.match_1_1 t=0.158s
+con-ron: install 2000/3860 theorem _private.Init.Data.List.Lemmas.0.List.mem_iff_getElem?._simp_1_2 t=0.170s
+con-ron: install 3000/3860 theorem or_iff_left_of_imp t=0.182s
+con-ron: install done: 3860/3860 declarations installed, 3702 checks pending; store 564234 expression (564234 persistent), 208 level, 27900 name nodes t=0.193s (install 0.106s)
+con-ron: check 1000/3702 theorem Int.min_le_right t=0.205s
+con-ron: check 2000/3702 definition SQ.plain._f t=0.249s
+con-ron: check 3000/3702 theorem SQ.copies_nonempty._proof_1_1 t=0.458s
+con-ron: check done: 3702/3702 t=0.527s (check 0.334s)
+con-ron: done: parse 0.087s, install 0.106s, check 0.334s, 3 workers t=0.527s
+con-ron: accepted 3859 declarations (--verified)
